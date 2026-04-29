@@ -50,4 +50,69 @@ async function endTrip(id, { endLat, endLng, distanceKm, durationSec, fareAmount
   return rows[0] || null;
 }
 
-module.exports = { createForRide, findById, findByRideId, findByIdForUpdate, endTrip };
+async function pauseTrip(id, client = pool) {
+  const { rows } = await client.query(
+    `UPDATE trips
+        SET status = 'PAUSED'
+      WHERE id = $1 AND status = 'STARTED'
+      RETURNING *`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+async function resumeTrip(id, client = pool) {
+  const { rows } = await client.query(
+    `UPDATE trips
+        SET status = 'STARTED'
+      WHERE id = $1 AND status = 'PAUSED'
+      RETURNING *`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+async function findReceiptByTripId(tripId) {
+  const { rows } = await pool.query(
+    `SELECT
+       t.id               AS trip_id,
+       t.status           AS trip_status,
+       t.distance_km,
+       t.duration_sec,
+       t.fare_amount,
+       t.currency,
+       t.started_at,
+       t.ended_at,
+       r.id               AS ride_id,
+       r.pickup_address,
+       r.destination_address,
+       r.tier,
+       r.payment_method,
+       ri.name            AS rider_name,
+       ri.phone           AS rider_phone,
+       d.name             AS driver_name,
+       d.vehicle_number,
+       p.id               AS payment_id,
+       p.status           AS payment_status,
+       p.provider_ref
+     FROM trips t
+     JOIN rides   r  ON r.id  = t.ride_id
+     JOIN riders  ri ON ri.id = r.rider_id
+     JOIN drivers d  ON d.id  = t.driver_id
+     LEFT JOIN payments p ON p.ride_id = r.id AND p.status = 'SUCCESS'
+    WHERE t.id = $1`,
+    [tripId],
+  );
+  return rows[0] || null;
+}
+
+module.exports = {
+  createForRide,
+  findById,
+  findByRideId,
+  findByIdForUpdate,
+  endTrip,
+  pauseTrip,
+  resumeTrip,
+  findReceiptByTripId,
+};

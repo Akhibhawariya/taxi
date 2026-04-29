@@ -17,9 +17,25 @@ async function listRides(_req, res) {
   return ok(res, await rideService.listRides());
 }
 
+async function getActiveRideForRider(req, res) {
+  return ok(res, await rideService.getActiveRideForRider(req.params.riderId));
+}
+
 async function cancelRide(req, res) {
   const ride = await rideService.cancelRide(req.params.id);
   return ok(res, ride);
 }
 
-module.exports = { createRide, getRide, listRides, cancelRide };
+async function declineRide(req, res) {
+  const ride = await rideService.declineRide(req.params.id);
+  return ok(res, ride);
+}
+
+module.exports = {
+  createRide,
+  getRide,
+  listRides,
+  getActiveRideForRider,
+  cancelRide,
+  declineRide,
+};

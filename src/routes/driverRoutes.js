@@ -5,7 +5,9 @@ const Joi = require('joi');
 
 const validate = require('../middlewares/validate');
 const asyncHandler = require('../middlewares/asyncHandler');
+const { location: locationLimiter } = require('../middlewares/rateLimiter');
 const driverController = require('../controllers/driverController');
+const ratingController = require('../controllers/ratingController');
 
 const router = express.Router();
 
@@ -27,8 +29,10 @@ const acceptSchema = {
 };
 
 router.get('/', asyncHandler(driverController.listDrivers));
+router.get('/:id', validate(idParamSchema), asyncHandler(driverController.getDriver));
 router.post(
   '/:id/location',
+  locationLimiter,
   validate(locationSchema),
   asyncHandler(driverController.updateLocation),
 );
@@ -37,5 +41,6 @@ router.post(
   validate(acceptSchema),
   asyncHandler(driverController.acceptRide),
 );
+router.get('/:id/ratings', validate(idParamSchema), asyncHandler(ratingController.getDriverRatings));
 
 module.exports = router;

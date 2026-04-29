@@ -6,6 +6,7 @@ const Joi = require('joi');
 const validate = require('../middlewares/validate');
 const idempotency = require('../middlewares/idempotency');
 const asyncHandler = require('../middlewares/asyncHandler');
+const { payments: paymentsLimiter } = require('../middlewares/rateLimiter');
 const paymentController = require('../controllers/paymentController');
 
 const router = express.Router();
@@ -19,6 +20,7 @@ const createSchema = {
 
 router.post(
   '/',
+  paymentsLimiter,
   idempotency('payments.create'),
   validate(createSchema),
   asyncHandler(paymentController.createPayment),

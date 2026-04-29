@@ -9,6 +9,10 @@ const tripController = require('../controllers/tripController');
 
 const router = express.Router();
 
+const idParamSchema = {
+  params: Joi.object({ id: Joi.string().uuid().required() }),
+};
+
 const endSchema = {
   params: Joi.object({ id: Joi.string().uuid().required() }),
   body: Joi.object({
@@ -17,6 +21,9 @@ const endSchema = {
   }),
 };
 
-router.post('/:id/end', validate(endSchema), asyncHandler(tripController.endTrip));
+router.post('/:id/end',    validate(endSchema),    asyncHandler(tripController.endTrip));
+router.post('/:id/pause',  validate(idParamSchema), asyncHandler(tripController.pauseTrip));
+router.post('/:id/resume', validate(idParamSchema), asyncHandler(tripController.resumeTrip));
+router.get('/:id/receipt', validate(idParamSchema), asyncHandler(tripController.getReceipt));
 
 module.exports = router;

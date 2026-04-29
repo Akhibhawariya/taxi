@@ -8,6 +8,10 @@ async function listDrivers(_req, res) {
   return ok(res, await driverService.listDrivers());
 }
 
+async function getDriver(req, res) {
+  return ok(res, await driverService.getDriver(req.params.id));
+}
+
 async function updateLocation(req, res) {
   const { id } = req.params;
   const { lat, lng } = req.body;
@@ -21,4 +25,4 @@ async function acceptRide(req, res) {
   return ok(res, { ride: result.ride, trip: result.trip });
 }
 
-module.exports = { listDrivers, updateLocation, acceptRide };
+module.exports = { listDrivers, getDriver, updateLocation, acceptRide };

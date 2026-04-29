@@ -34,6 +34,20 @@ async function removeFromIndex(driverId, region) {
   await redis.zrem(geoKey(region), driverId);
 }
 
+// Mark a driver as recently declined so matching skips them for TTL seconds.
+function declineCooldownKey(driverId) {
+  return `driver:decline_cooldown:${driverId}`;
+}
+
+async function setDeclineCooldown(driverId, ttlSec = 60) {
+  await redis.set(declineCooldownKey(driverId), '1', 'EX', ttlSec);
+}
+
+async function isOnDeclineCooldown(driverId) {
+  const v = await redis.get(declineCooldownKey(driverId));
+  return v !== null;
+}
+
 /**
  * Find nearest drivers within radius. We pull more than we need, then filter
  * by AVAILABLE status. Returns [{ id, distanceKm, lng, lat }] sorted by distance.
@@ -66,4 +80,6 @@ module.exports = {
   getStatus,
   removeFromIndex,
   findNearby,
+  setDeclineCooldown,
+  isOnDeclineCooldown,
 };

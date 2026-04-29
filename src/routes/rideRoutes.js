@@ -7,6 +7,7 @@ const validate = require('../middlewares/validate');
 const idempotency = require('../middlewares/idempotency');
 const asyncHandler = require('../middlewares/asyncHandler');
 const rideController = require('../controllers/rideController');
+const ratingController = require('../controllers/ratingController');
 
 const router = express.Router();
 
@@ -37,7 +38,29 @@ router.post(
 );
 
 router.get('/', asyncHandler(rideController.listRides));
+
+const riderActiveSchema = {
+  params: Joi.object({ riderId: Joi.string().uuid().required() }),
+};
+router.get(
+  '/active/:riderId',
+  validate(riderActiveSchema),
+  asyncHandler(rideController.getActiveRideForRider),
+);
+
 router.get('/:id', validate(idParamSchema), asyncHandler(rideController.getRide));
-router.post('/:id/cancel', validate(idParamSchema), asyncHandler(rideController.cancelRide));
+router.post('/:id/cancel',  validate(idParamSchema), asyncHandler(rideController.cancelRide));
+router.post('/:id/decline', validate(idParamSchema), asyncHandler(rideController.declineRide));
+
+const rateSchema = {
+  params: Joi.object({ id: Joi.string().uuid().required() }),
+  body: Joi.object({
+    riderId: Joi.string().uuid().required(),
+    rating:  Joi.number().integer().min(1).max(5).required(),
+    comment: Joi.string().max(500).optional(),
+  }),
+};
+
+router.post('/:id/rate', validate(rateSchema), asyncHandler(ratingController.rateRide));
 
 module.exports = router;

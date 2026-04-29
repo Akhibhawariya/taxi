@@ -18,10 +18,14 @@ async function findByIdForUpdate(id, client) {
 }
 
 async function listAll(limit = 100) {
+  // Sort by name (stable) so a driver's row position never moves when their
+  // status flips between AVAILABLE/ASSIGNED/ON_TRIP. Sorting by status causes
+  // the UI to "jump" cards around on every state change which hurts UX.
   const { rows } = await pool.query(
-    `SELECT id, name, vehicle_number, status, current_lat, current_lng, region, last_seen_at
+    `SELECT id, name, vehicle_number, status, current_lat, current_lng, region,
+            last_seen_at, rating_avg, rating_count
        FROM drivers
-       ORDER BY status, name
+       ORDER BY name
        LIMIT $1`,
     [limit],
   );

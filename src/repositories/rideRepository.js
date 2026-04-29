@@ -91,6 +91,26 @@ async function listRecent(limit = 25) {
   return rows;
 }
 
+/**
+ * Find the rider's currently in-flight ride (if any). Used to restore the UI
+ * state when a user reconnects or switches between riders.
+ *
+ * "Active" = anything that hasn't reached a terminal state (COMPLETED/CANCELLED).
+ * If somehow a rider has more than one (shouldn't happen — createRide rejects
+ * duplicates; defensive), return the newest.
+ */
+async function findActiveByRider(riderId) {
+  const { rows } = await pool.query(
+    `SELECT * FROM rides
+      WHERE rider_id = $1
+        AND status IN ('REQUESTED', 'MATCHED', 'ACCEPTED', 'STARTED')
+      ORDER BY requested_at DESC
+      LIMIT 1`,
+    [riderId],
+  );
+  return rows[0] || null;
+}
+
 module.exports = {
   create,
   findById,
@@ -98,4 +118,5 @@ module.exports = {
   assignDriver,
   setStatus,
   listRecent,
+  findActiveByRider,
 };

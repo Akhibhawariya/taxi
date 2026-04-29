@@ -8,4 +8,19 @@ async function endTrip(req, res) {
   return ok(res, result);
 }
 
-module.exports = { endTrip };
+async function pauseTrip(req, res) {
+  const trip = await tripService.pauseTrip(req.params.id);
+  return ok(res, trip);
+}
+
+async function resumeTrip(req, res) {
+  const trip = await tripService.resumeTrip(req.params.id);
+  return ok(res, trip);
+}
+
+async function getReceipt(req, res) {
+  const receipt = await tripService.getReceipt(req.params.id);
+  return ok(res, receipt);
+}
+
+module.exports = { endTrip, pauseTrip, resumeTrip, getReceipt };

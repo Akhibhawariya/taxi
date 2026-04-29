@@ -6,26 +6,33 @@ const rideRepo = require('../repositories/rideRepository');
 const driverRepo = require('../repositories/driverRepository');
 const locationRepo = require('../repositories/locationRepository');
 const socketService = require('./socketService');
+const surgeService = require('./surgeService');
 const AppError = require('../utils/AppError');
 const { RIDE_STATUS, canTransition } = require('../constants/rideStatus');
 const { DRIVER_STATUS } = require('../constants/driverStatus');
 const { SOCKET_EVENTS } = require('../constants/socketEvents');
 const { haversineKm } = require('../utils/distance');
 
-// Simple, transparent fare model. Easy to tweak/explain in interviews.
+// Base fare constants. Dynamic surge multiplier is fetched from surgeService.
+// Tier multipliers stack on top of the dynamic surge so premium tiers always
+// command a higher fare regardless of supply/demand conditions.
 const FARE = {
   base: 40,
   perKm: 12,
   perMin: 1.5,
-  surge: { STANDARD: 1.0, PREMIUM: 1.4, XL: 1.6 },
+  tierMultiplier: { STANDARD: 1.0, PREMIUM: 1.4, XL: 1.6 },
   currency: 'INR',
 };
 
-function calculateFare({ distanceKm, durationSec, tier }) {
+/**
+ * Calculate fare given distance, duration, tier, and a pre-fetched surge multiplier.
+ * Keeping surgeMultiplier as an explicit param makes this function pure and easy to test.
+ */
+function calculateFare({ distanceKm, durationSec, tier, surgeMultiplier = 1.0 }) {
   const minutes = (durationSec || 0) / 60;
-  const surge = FARE.surge[tier] || 1.0;
+  const tier_mult = FARE.tierMultiplier[tier] || 1.0;
   const raw = FARE.base + distanceKm * FARE.perKm + minutes * FARE.perMin;
-  return Math.round(raw * surge * 100) / 100;
+  return Math.round(raw * tier_mult * surgeMultiplier * 100) / 100;
 }
 
 /**
@@ -58,7 +65,17 @@ async function endTrip(tripId, { endLat, endLng }) {
       1,
       Math.round((Date.now() - new Date(trip.started_at).getTime()) / 1000),
     );
-    const fareAmount = calculateFare({ distanceKm, durationSec, tier: ride.tier });
+
+    // Fetch current surge multiplier for the ride's region. Any error here
+    // must not block the trip-end — fall back to 1.0x gracefully.
+    let surgeMultiplier = 1.0;
+    try {
+      surgeMultiplier = await surgeService.getSurgeMultiplier(ride.region);
+    } catch (err) {
+      // non-fatal
+    }
+
+    const fareAmount = calculateFare({ distanceKm, durationSec, tier: ride.tier, surgeMultiplier });
 
     const updatedTrip = await tripRepo.endTrip(
       tripId,
@@ -73,7 +90,7 @@ async function endTrip(tripId, { endLat, endLng }) {
     );
     await driverRepo.updateStatus(trip.driver_id, DRIVER_STATUS.AVAILABLE, client);
 
-    return { trip: updatedTrip, ride: completedRide, driverId: trip.driver_id };
+    return { trip: updatedTrip, ride: completedRide, driverId: trip.driver_id, surgeMultiplier };
   });
 
   await locationRepo.setStatus(result.driverId, DRIVER_STATUS.AVAILABLE);
@@ -84,9 +101,47 @@ async function endTrip(tripId, { endLat, endLng }) {
     driverId: result.driverId,
     fareAmount: result.trip.fare_amount,
     currency: FARE.currency,
+    surgeMultiplier: result.surgeMultiplier,
   });
 
   return result;
 }
 
-module.exports = { endTrip, calculateFare, FARE };
+async function pauseTrip(tripId) {
+  const trip = await tripRepo.findById(tripId);
+  if (!trip) throw new AppError('Trip not found', 404, 'TRIP_NOT_FOUND');
+  if (trip.status !== 'STARTED') {
+    throw new AppError(`Cannot pause trip in status ${trip.status}`, 409, 'INVALID_TRANSITION');
+  }
+
+  const paused = await tripRepo.pauseTrip(tripId);
+  if (!paused) throw new AppError('Pause failed — trip may have changed status', 409, 'CONFLICT');
+
+  socketService.emit('trip_paused', { tripId, rideId: trip.ride_id, driverId: trip.driver_id });
+  return paused;
+}
+
+async function resumeTrip(tripId) {
+  const trip = await tripRepo.findById(tripId);
+  if (!trip) throw new AppError('Trip not found', 404, 'TRIP_NOT_FOUND');
+  if (trip.status !== 'PAUSED') {
+    throw new AppError(`Cannot resume trip in status ${trip.status}`, 409, 'INVALID_TRANSITION');
+  }
+
+  const resumed = await tripRepo.resumeTrip(tripId);
+  if (!resumed) throw new AppError('Resume failed — trip may have changed status', 409, 'CONFLICT');
+
+  socketService.emit('trip_resumed', { tripId, rideId: trip.ride_id, driverId: trip.driver_id });
+  return resumed;
+}
+
+async function getReceipt(tripId) {
+  const receipt = await tripRepo.findReceiptByTripId(tripId);
+  if (!receipt) throw new AppError('Trip not found', 404, 'TRIP_NOT_FOUND');
+  if (receipt.trip_status !== 'COMPLETED') {
+    throw new AppError('Receipt is only available for COMPLETED trips', 409, 'TRIP_NOT_COMPLETED');
+  }
+  return receipt;
+}
+
+module.exports = { endTrip, pauseTrip, resumeTrip, getReceipt, calculateFare, FARE };
