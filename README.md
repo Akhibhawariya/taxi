@@ -11,6 +11,44 @@ idempotent APIs, and clean trip/payment lifecycles.
 
 ## Quick Start
 
+### One command: Docker Postgres + local backend + frontend
+
+Your `docker-compose.yml` runs **Postgres** and **Redis** (host port `6379`). This script brings Compose up, waits for both, runs migrations, then starts **both** `npm run dev` (API) and the Vite dev server in one terminal. **Ctrl+C** stops API + Vite; containers keep running in Docker.
+
+Keep **`docker-compose.yml`**, **`package.json`**, and **`start-all.sh`** in the **project root**. Then:
+
+```bash
+chmod +x start-all.sh   # once
+./start-all.sh
+# or: npm run start:all
+```
+
+If you see **`zsh: command not found: npm`**, Node isn’t installed or your PATH doesn’t include it. Install Node LTS (`brew install node` on macOS), or if you use **nvm**, run `nvm install 20` and open a new terminal. Then verify: `which node && which npm`. Prefer **`./start-all.sh`** or **`npm run start:all`**—the script loads **nvm** / **fnm** when needed.
+
+**Homebrew: `/opt/homebrew is not writable`:** something (often `sudo brew`) left `/opt/homebrew` owned by root. One-time fix (enter your Mac password when prompted):
+
+```bash
+sudo chown -R "$(whoami)" /opt/homebrew
+brew install node
+```
+
+If you prefer **not** to touch Homebrew permissions, install Node with **[nvm](https://github.com/nvm-sh/nvm)** (everything under `~/.nvm`) or the **official macOS installer** from https://nodejs.org/.
+
+If **`Docker Compose is required`** or **`Cannot reach the Docker daemon`**, open **Docker Desktop** and wait until the engine is running, then retry. The script also prepends Docker Desktop’s CLI path so `docker compose` is found on Mac.
+
+```bash
+./start-all.sh --no-docker
+# or: npm run start:all:nodocker
+```
+
+Set **`DATABASE_URL`** in `.env` if your Postgres user/database differ from `postgres@127.0.0.1:5432/ride_hailing`.
+
+Optional: `./start-all.sh --no-install` skips dependency installs when `node_modules` already exist.
+
+Ensure `REDIS_URL` matches your setup (default `redis://127.0.0.1:6379` when using Compose). If another process already uses **`6379`**, change the host mapping in `docker-compose.yml` (e.g. `6380:6379`) and set `REDIS_URL=redis://127.0.0.1:6380` in `.env`.
+
+---
+
 ### Prerequisites
 - Node.js 18+
 - PostgreSQL 14+

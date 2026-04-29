@@ -7,6 +7,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
+    "start:all": "bash start-all.sh",
+    "start:all:nodocker": "bash start-all.sh --no-docker",
     "migrate": "node scripts/migrate.js",
     "test": "jest --runInBand --forceExit",
     "test:watch": "jest --watch",

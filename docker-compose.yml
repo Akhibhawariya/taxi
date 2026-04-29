@@ -19,21 +19,17 @@ services:
       timeout: 5s
       retries: 10
 
-  # Redis is already running externally (gocomet-redis on port 6379).
-  # To run your own Redis instance, uncomment the block below and change
-  # the host port to e.g. 6380 if needed.
-  #
-  # redis:
-  #   image: redis:7-alpine
-  #   container_name: ride_hailing_redis
-  #   restart: unless-stopped
-  #   ports:
-  #     - "6379:6379"
-  #   healthcheck:
-  #     test: ["CMD", "redis-cli", "ping"]
-  #     interval: 5s
-  #     timeout: 3s
-  #     retries: 10
+  redis:
+    image: redis:7-alpine
+    container_name: ride_hailing_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   pg_data:
